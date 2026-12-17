@@ -77,3 +77,12 @@ npm run build:win
 
 ### GitHub Actions 云端自动编译 Windows `.exe`
 仓库中已附带工作流模板 [docs/build-windows.yml](docs/build-windows.yml)，放入 `.github/workflows/build-windows.yml` 后即可在 GitHub Actions 中一键触发云端 Windows 服务器自动编译并输出 `CueTimer-Windows-Portable.exe`。
+
+---
+
+## 版权声明 / License
+
+Copyright © 2026 cuiyongshenng-maker. All Rights Reserved.
+
+- 本软件成品（macOS / Windows 版本）仅供个人免费下载使用，源码仅供学习参考。
+- 未经作者书面许可，禁止对本软件或源码进行二次分发、去署名再发布或用于任何商业用途。
