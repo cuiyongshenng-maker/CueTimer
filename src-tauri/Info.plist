@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>CueTimer 需要读取 Microsoft PowerPoint 当前放映页码，以便在翻到您绑定的那一页时自动显示倒计时，翻过该页时自动隐藏。</string>
+</dict>
+</plist>

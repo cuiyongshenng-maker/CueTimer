@@ -1,0 +1,1156 @@
+@font-face {
+  font-family: 'DSEG7 Classic';
+  src: url('dseg/fonts/DSEG7-Classic/DSEG7Classic-Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --green-main: #00ff66;
+  --green-bright: #5cff9d;
+  --clock-color: #00ff66;
+  --clock-bright: color-mix(in srgb, var(--clock-color) 72%, #ffffff);
+  --clock-dim: color-mix(in srgb, var(--clock-color) 9%, transparent);
+  --clock-dim-transparent: color-mix(in srgb, var(--clock-color) 4.5%, transparent);
+  --hud-bg: rgba(10, 14, 12, 0.82);
+  --hud-border: rgba(0, 255, 102, 0.26);
+  --hud-text: #d8ffe6;
+  --hud-muted: rgba(190, 255, 214, 0.68);
+  --clock-scale: 1;
+  --clock-x: 0px;
+  --clock-y: 0px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Microsoft YaHei", sans-serif;
+  line-height: 1.4;
+  color: var(--hud-text);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Main surface */
+.app {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  background: #000000;
+  border-radius: 14px;
+  border: 1px solid rgba(0, 255, 102, 0.14);
+  overflow: hidden;
+}
+
+body[data-fullscreen="true"] .app {
+  justify-content: center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .app {
+    transition: background-color 180ms ease, border-color 180ms ease, border-radius 180ms ease;
+  }
+}
+
+body[data-fullscreen="true"] .app {
+  border-radius: 0;
+  border-color: transparent;
+}
+
+body[data-bg="transparent"] .app {
+  background: transparent;
+  border-color: transparent;
+}
+
+/* Subtle hover guide border in floating transparent mode (only when NOT click-through) */
+@media (hover: hover) {
+  body[data-bg="transparent"][data-fullscreen="false"][data-click-through="false"] .app:hover {
+    background: rgba(0, 0, 0, 0.14);
+    border-color: rgba(0, 255, 102, 0.26);
+  }
+}
+
+/* Idle cursor hiding in fullscreen or click-through */
+body.hud-idle[data-fullscreen="true"] .app,
+body.hud-idle[data-click-through="true"] .app {
+  cursor: none;
+}
+
+/* Frameless resize edges (disabled in fullscreen or click-through) */
+.resize-edge {
+  position: fixed;
+  z-index: 40;
+}
+
+body[data-fullscreen="true"] .resize-edge,
+body[data-click-through="true"] .resize-edge {
+  display: none;
+}
+
+.edge-n { top: 0; left: 10px; right: 10px; height: 7px; cursor: ns-resize; }
+.edge-s { bottom: 0; left: 10px; right: 10px; height: 7px; cursor: ns-resize; }
+.edge-w { left: 0; top: 10px; bottom: 10px; width: 7px; cursor: ew-resize; }
+.edge-e { right: 0; top: 10px; bottom: 10px; width: 7px; cursor: ew-resize; }
+.corner-nw { top: 0; left: 0; width: 12px; height: 12px; cursor: nwse-resize; }
+.corner-ne { top: 0; right: 0; width: 12px; height: 12px; cursor: nesw-resize; }
+.corner-sw { bottom: 0; left: 0; width: 12px; height: 12px; cursor: nesw-resize; }
+.corner-se { bottom: 0; right: 0; width: 12px; height: 12px; cursor: nwse-resize; }
+
+/* Clock stage using container query units for smooth fluid scaling across any window/monitor size */
+.clock-stage {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  display: grid;
+  place-items: center;
+  container-type: size;
+  padding: clamp(0.25rem, 2cqb, 1.25rem) clamp(0.45rem, 3cqi, 2.5rem);
+  cursor: grab;
+}
+
+/* Reserve exact padding inside clock-stage for ▲/▼ steppers when visible so they never clip or overlap bars */
+body[data-fullscreen="false"][data-running="false"][data-click-through="false"] .clock-stage {
+  padding-top: 30px;
+  padding-bottom: 30px;
+}
+
+body[data-fullscreen="true"] .clock-stage {
+  height: 100%;
+  padding: clamp(3.5rem, 10vh, 7rem) clamp(1rem, 4vw, 3rem);
+}
+
+.clock-stage:active {
+  cursor: grabbing;
+}
+
+body[data-fullscreen="true"][data-bg="black"] .clock-stage {
+  cursor: default;
+}
+
+.clock-anchor {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transform: translate3d(var(--clock-x), var(--clock-y), 0) scale(var(--clock-scale));
+  transform-origin: center center;
+  padding: 0.14em 0.22em;
+  border-radius: 12px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .clock-anchor {
+    transition: box-shadow 160ms ease, background-color 160ms ease;
+  }
+}
+
+/* Highlight draggable clock box on hover in transparent fullscreen mode */
+body[data-bg="transparent"][data-fullscreen="true"][data-click-through="false"] .clock-anchor:hover,
+body[data-bg="transparent"][data-fullscreen="true"][data-click-through="false"] .clock-anchor.dragging-clock {
+  background: rgba(0, 0, 0, 0.24);
+  box-shadow: inset 0 0 0 1px rgba(0, 255, 102, 0.32);
+  cursor: move;
+}
+
+.clock-display {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  font-family: 'DSEG7 Classic', ui-monospace, 'SF Mono', Menlo, monospace;
+  font-weight: 700;
+  /* Fallback for runtimes without container query units */
+  font-size: clamp(2.1rem, 13.5vw, 15rem);
+  line-height: 1;
+  letter-spacing: 0.03em;
+  font-variant-numeric: tabular-nums;
+  color: var(--clock-color);
+  text-shadow:
+    0 0 0.06em color-mix(in srgb, var(--clock-bright) 90%, transparent),
+    0 0 0.22em color-mix(in srgb, var(--clock-color) 52%, transparent),
+    0 0 0.55em color-mix(in srgb, var(--clock-color) 22%, transparent);
+}
+
+@supports (font-size: 1cqi) {
+  .clock-display {
+    /* Fluidly fits the exact remaining area between top bar and bottom menu without ever overlapping */
+    font-size: clamp(1.1rem, min(14.2cqi, 72cqb), 22rem);
+  }
+
+  body[data-fullscreen="true"] .clock-display {
+    font-size: clamp(3rem, min(15.2cqi, 46cqb), 26rem);
+  }
+}
+
+/* High legibility contour on transparent background so digits stay sharp on bright or dark PPT slides */
+body[data-bg="transparent"] .clock-display {
+  color: var(--clock-color);
+  text-shadow:
+    0 0 0.05em color-mix(in srgb, var(--clock-bright) 90%, transparent),
+    0 0 0.18em color-mix(in srgb, var(--clock-color) 62%, transparent),
+    0 2px 10px rgba(0, 0, 0, 0.78),
+    0 0 2px rgba(0, 0, 0, 0.92);
+}
+
+/* Clean light contour when a dark digit color (e.g. black/navy) is selected for bright PPT slides */
+body[data-clock-tone="dark"] .clock-display {
+  text-shadow:
+    0 0 0.08em rgba(255, 255, 255, 0.45),
+    0 0 0.22em rgba(255, 255, 255, 0.25);
+}
+
+body[data-bg="transparent"][data-clock-tone="dark"] .clock-display {
+  text-shadow:
+    0 0 2px rgba(255, 255, 255, 0.85),
+    0 1px 6px rgba(255, 255, 255, 0.45);
+}
+
+/* Segment + ghost 88 underlay */
+.segment-wrap,
+.colon-wrap {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+}
+
+.segment-ghost,
+.colon-ghost {
+  grid-area: 1 / 1;
+  color: var(--clock-dim);
+  text-shadow: none;
+  pointer-events: none;
+}
+
+body[data-bg="transparent"] .segment-ghost,
+body[data-bg="transparent"] .colon-ghost {
+  color: var(--clock-dim-transparent);
+}
+
+.segment-value,
+.colon-value {
+  grid-area: 1 / 1;
+}
+
+.segment-value {
+  position: relative;
+  border-radius: 0.1em;
+  padding: 0.04em 0.03em;
+  cursor: pointer;
+  outline: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .segment-value {
+    transition: background-color 140ms ease, box-shadow 140ms ease, color 140ms ease;
+  }
+}
+
+@media (hover: hover) {
+  body[data-running="false"][data-click-through="false"] .segment-value:hover {
+    background: color-mix(in srgb, var(--clock-color) 11%, transparent);
+  }
+}
+
+.segment-value.editing,
+.segment-value:focus-visible {
+  background: color-mix(in srgb, var(--clock-color) 16%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--clock-color) 85%, transparent);
+  color: var(--clock-bright);
+}
+
+/* Physical ▲ / ▼ stepper buttons on each segment (only shown when paused and HUD is awake) */
+.seg-step {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 12;
+  min-inline-size: 36px;
+  min-block-size: 24px;
+  padding: 0 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  border: 1px solid rgba(0, 255, 102, 0.22);
+  background: rgba(8, 14, 10, 0.72);
+  color: rgba(190, 255, 214, 0.78);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+  font-size: 0.66rem;
+  line-height: 1;
+  text-shadow: none;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.seg-step-up {
+  bottom: calc(100% + 4px);
+}
+
+.seg-step-down {
+  top: calc(100% + 4px);
+}
+
+@media (hover: hover) {
+  .seg-step:hover {
+    background: rgba(0, 255, 102, 0.24);
+    border-color: rgba(0, 255, 102, 0.65);
+    color: #ffffff;
+  }
+}
+
+.seg-step:active {
+  transform: translateX(-50%) scale(0.94);
+}
+
+body[data-running="true"] .seg-step,
+body[data-click-through="true"] .seg-step {
+  display: none;
+}
+
+.colon-wrap {
+  padding: 0 0.04em;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  body[data-running="true"] .colon-value {
+    animation: colon-pulse 1s steps(2, start) infinite;
+  }
+}
+
+@keyframes colon-pulse {
+  0%, 55% { opacity: 1; }
+  56%, 100% { opacity: 0.55; }
+}
+
+/* Clean gentle blink when countdown reaches 00:00:00 (1 Hz, well below 3 Hz flash limit) */
+body.is-finished .clock-display {
+  animation: finish-blink 1s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.is-finished .clock-display {
+    animation-duration: 2.4s;
+  }
+}
+
+@keyframes finish-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
+
+/* Corner scale handle inside transparent fullscreen mode */
+.clock-scale-handle {
+  display: none;
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  min-inline-size: 24px;
+  min-block-size: 24px;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-right: 2.5px solid rgba(0, 255, 102, 0.75);
+  border-bottom: 2.5px solid rgba(0, 255, 102, 0.75);
+  border-bottom-right-radius: 4px;
+  background: transparent;
+  cursor: nwse-resize;
+  padding: 0;
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .clock-scale-handle {
+    transition: opacity 150ms ease;
+  }
+}
+
+body[data-bg="transparent"][data-fullscreen="true"][data-click-through="false"] .clock-scale-handle {
+  display: block;
+}
+
+body[data-bg="transparent"][data-fullscreen="true"][data-click-through="false"] .clock-anchor:hover .clock-scale-handle,
+body[data-bg="transparent"][data-fullscreen="true"][data-click-through="false"] .clock-anchor.dragging-clock .clock-scale-handle {
+  opacity: 1;
+}
+
+/* Auto-hiding HUD elements */
+.hud {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hud {
+    transition: opacity 150ms ease, transform 150ms ease;
+  }
+}
+
+body.hud-idle .hud,
+body[data-click-through="true"] .hud {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Top bar: flex band in floating window (never overlaps digits), fixed overlay in fullscreen */
+.top-bar {
+  position: relative;
+  flex: 0 0 auto;
+  width: 100%;
+  padding: clamp(5px, 1.8vh, 10px) clamp(8px, 2vw, 14px) 2px;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+
+body[data-fullscreen="true"] .top-bar {
+  position: fixed;
+  top: 10px;
+  left: 14px;
+  right: 12px;
+  width: auto;
+  padding: 0;
+}
+
+body[data-fullscreen="false"][data-click-through="true"] .top-bar,
+body[data-fullscreen="false"][data-click-through="true"] .hud-dock {
+  display: none;
+}
+
+.drag-hint {
+  font-size: clamp(0.64rem, 1.8vw, 0.72rem);
+  color: var(--hud-muted);
+  background: var(--hud-bg);
+  border: 1px solid rgba(0, 255, 102, 0.16);
+  padding: 0.18rem 0.55rem;
+  border-radius: 999px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.top-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  pointer-events: auto;
+}
+
+.top-action-btn {
+  display: none;
+  min-inline-size: 24px;
+  min-block-size: 28px;
+  padding: 0.22rem 0.72rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 190, 59, 0.5);
+  background: var(--hud-bg);
+  color: #ffe3a8;
+  font-size: 0.76rem;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+body[data-fullscreen="true"] .top-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+@media (hover: hover) {
+  .top-action-btn:hover {
+    background: rgba(255, 190, 59, 0.24);
+    border-color: rgba(255, 190, 59, 0.85);
+    color: #ffffff;
+  }
+}
+
+.icon-btn {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: clamp(20px, 6vh, 28px);
+  min-block-size: clamp(20px, 6vh, 28px);
+  border-radius: 50%;
+  border: 1px solid rgba(0, 255, 102, 0.22);
+  background: var(--hud-bg);
+  color: var(--hud-text);
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .icon-btn,
+  .top-action-btn {
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+  }
+}
+
+@media (hover: hover) {
+  .minimize-btn:hover {
+    background: rgba(0, 255, 102, 0.22);
+    border-color: rgba(0, 255, 102, 0.65);
+    color: #ffffff;
+  }
+  .close-btn:hover {
+    background: rgba(255, 72, 72, 0.34);
+    border-color: rgba(255, 100, 100, 0.7);
+    color: #ffffff;
+  }
+}
+
+/* Bottom control dock: flex band in floating window (never covers digits), fixed overlay in fullscreen */
+.hud-dock {
+  position: relative;
+  flex: 0 0 auto;
+  width: 100%;
+  padding: 2px 6px clamp(5px, 2vh, 14px);
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(3px, 1.4vh, 8px);
+}
+
+body[data-fullscreen="true"] .hud-dock {
+  position: fixed;
+  bottom: clamp(14px, 2.8vh, 28px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: auto;
+  max-width: calc(100vw - 24px);
+  padding: 0;
+}
+
+body[data-fullscreen="true"].hud-idle .hud-dock {
+  transform: translateX(-50%) translateY(8px);
+}
+
+.ppt-row {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(4px, 0.8vh, 6px);
+  padding: clamp(4px, 0.9vh, 7px) clamp(8px, 1.4vw, 12px);
+  border-radius: 16px;
+  background: var(--hud-bg);
+  border: 1px solid rgba(0, 255, 102, 0.28);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  max-width: 100%;
+}
+
+.ppt-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: clamp(3px, 0.7vw, 6px);
+}
+
+.ppt-align-btn {
+  min-inline-size: 24px;
+  min-block-size: clamp(18px, 4.6vh, 24px);
+  padding: 0.1rem clamp(0.32rem, 0.85vw, 0.52rem);
+  border-radius: 999px;
+  border: 1px solid rgba(0, 255, 102, 0.2);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--hud-muted);
+  font-size: clamp(0.6rem, 1.9vw, 0.72rem);
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+@media (hover: hover) {
+  .ppt-align-btn:hover {
+    background: rgba(0, 255, 102, 0.14);
+    border-color: rgba(0, 255, 102, 0.48);
+    color: #ffffff;
+  }
+}
+
+.ppt-align-btn[aria-pressed="true"] {
+  background: rgba(0, 255, 102, 0.24);
+  border-color: rgba(0, 255, 102, 0.72);
+  color: var(--green-bright);
+  font-weight: 600;
+}
+
+.ppt-row.hidden {
+  display: none;
+}
+
+.ppt-label {
+  font-size: clamp(0.62rem, 2vw, 0.76rem);
+  color: var(--hud-muted);
+  white-space: nowrap;
+}
+
+.ppt-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 3px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(0, 255, 102, 0.22);
+}
+
+.ppt-mini-btn {
+  min-inline-size: 20px;
+  min-block-size: clamp(18px, 4.6vh, 24px);
+  padding: 0 4px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--hud-text);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .ppt-mini-btn:hover {
+    background: rgba(0, 255, 102, 0.22);
+    color: #ffffff;
+  }
+}
+
+.ppt-input {
+  width: 36px;
+  border: 0;
+  background: transparent;
+  color: var(--green-bright);
+  font-size: clamp(0.68rem, 2vw, 0.8rem);
+  font-weight: 600;
+  text-align: center;
+  outline: none;
+  -moz-appearance: textfield;
+}
+
+.ppt-input::-webkit-inner-spin-button,
+.ppt-input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.ppt-pill-btn {
+  min-inline-size: 24px;
+  min-block-size: clamp(20px, 5vh, 26px);
+  padding: 0.14rem clamp(0.38rem, 1vw, 0.65rem);
+  border-radius: 999px;
+  border: 1px solid rgba(0, 255, 102, 0.24);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--hud-text);
+  font-size: clamp(0.62rem, 2vw, 0.75rem);
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+@media (hover: hover) {
+  .ppt-pill-btn:hover {
+    background: rgba(0, 255, 102, 0.16);
+    border-color: rgba(0, 255, 102, 0.55);
+    color: #ffffff;
+  }
+}
+
+.ppt-pill-btn[aria-pressed="true"],
+.ppt-pill-btn.primary {
+  background: rgba(0, 255, 102, 0.24);
+  border-color: rgba(0, 255, 102, 0.72);
+  color: var(--green-bright);
+  font-weight: 600;
+}
+
+.ppt-pill-btn.danger {
+  background: rgba(255, 190, 59, 0.2);
+  border-color: rgba(255, 190, 59, 0.68);
+  color: #ffe3a8;
+}
+
+.color-row {
+  display: flex;
+  align-items: center;
+  gap: clamp(4px, 1vw, 7px);
+  padding: clamp(3px, 0.7vh, 5px) clamp(6px, 1.2vw, 9px);
+  border-radius: 999px;
+  background: var(--hud-bg);
+  border: 1px solid rgba(0, 255, 102, 0.24);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.42);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  max-width: 100%;
+}
+
+.color-row.hidden {
+  display: none;
+}
+
+.color-swatch {
+  width: clamp(16px, 4.4vh, 22px);
+  height: clamp(16px, 4.4vh, 22px);
+  min-inline-size: 16px;
+  min-block-size: 16px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.35);
+  background: var(--swatch);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .color-swatch {
+    transition: transform 110ms ease, border-color 110ms ease, box-shadow 110ms ease;
+  }
+}
+
+@media (hover: hover) {
+  .color-swatch:hover {
+    transform: scale(1.14);
+    border-color: #ffffff;
+  }
+}
+
+.color-swatch.active {
+  border-color: #ffffff;
+  box-shadow: 0 0 0 2px rgba(0, 255, 102, 0.75);
+}
+
+.color-custom-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: clamp(18px, 4.8vh, 24px);
+  padding: 0 clamp(0.35rem, 1vw, 0.6rem);
+  border-radius: 999px;
+  border: 1px solid rgba(0, 255, 102, 0.35);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--hud-text);
+  font-size: clamp(0.6rem, 2vw, 0.74rem);
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.color-custom-btn input[type="color"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  border: 0;
+  padding: 0;
+}
+
+@media (hover: hover) {
+  .color-custom-btn:hover {
+    background: rgba(0, 255, 102, 0.2);
+    border-color: rgba(0, 255, 102, 0.65);
+    color: #ffffff;
+  }
+}
+
+.color-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 clamp(0.24rem, 0.8vw, 0.42rem);
+  min-inline-size: clamp(22px, 5.8vh, 30px);
+}
+
+.color-trigger[aria-expanded="true"] {
+  background: rgba(0, 255, 102, 0.22);
+  border-color: rgba(0, 255, 102, 0.72);
+}
+
+.color-dot {
+  width: clamp(11px, 3vh, 14px);
+  height: clamp(11px, 3vh, 14px);
+  border-radius: 50%;
+  background: var(--clock-color);
+  border: 1.5px solid rgba(255, 255, 255, 0.72);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--clock-color) 65%, transparent);
+}
+
+.presets-row {
+  display: flex;
+  align-items: center;
+  gap: clamp(2px, 0.8vw, 5px);
+  padding: clamp(2px, 0.6vh, 4px) clamp(4px, 1vw, 6px);
+  border-radius: 999px;
+  background: var(--hud-bg);
+  border: 1px solid rgba(0, 255, 102, 0.18);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  max-width: 100%;
+}
+
+body[data-running="true"] .presets-row,
+body.color-open .presets-row,
+body.ppt-open .presets-row {
+  display: none;
+}
+
+.preset-btn {
+  min-inline-size: 20px;
+  min-block-size: clamp(18px, 5.8vh, 26px);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--hud-muted);
+  font-size: clamp(0.62rem, 2.2vw, 0.78rem);
+  font-weight: 500;
+  padding: clamp(0.08rem, 0.4vh, 0.18rem) clamp(0.32rem, 1.15vw, 0.62rem);
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .preset-btn {
+    transition: background-color 130ms ease, color 130ms ease, border-color 130ms ease;
+  }
+}
+
+@media (hover: hover) {
+  .preset-btn:hover {
+    background: rgba(0, 255, 102, 0.16);
+    border-color: rgba(0, 255, 102, 0.35);
+    color: var(--green-bright);
+  }
+}
+
+.preset-btn.active {
+  background: rgba(0, 255, 102, 0.18);
+  border-color: rgba(0, 255, 102, 0.45);
+  color: var(--green-bright);
+}
+
+.controls-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  justify-content: center;
+  gap: clamp(2px, 0.8vw, 6px);
+  padding: clamp(3px, 1vh, 6px) clamp(5px, 1.4vw, 10px);
+  border-radius: 999px;
+  background: var(--hud-bg);
+  border: 1px solid var(--hud-border);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  max-width: 100%;
+}
+
+.ctrl-group {
+  display: inline-flex;
+  align-items: center;
+  gap: clamp(2px, 0.8vw, 6px);
+}
+
+.ctrl-btn {
+  min-inline-size: 20px;
+  min-block-size: clamp(20px, 6.8vh, 30px);
+  border: 1px solid rgba(0, 255, 102, 0.2);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--hud-text);
+  font-size: clamp(0.62rem, 2.25vw, 0.8rem);
+  font-weight: 500;
+  padding: clamp(0.12rem, 0.55vh, 0.3rem) clamp(0.32rem, 1.35vw, 0.78rem);
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ctrl-btn {
+    transition: background-color 130ms ease, border-color 130ms ease, color 130ms ease, transform 100ms ease, opacity 130ms ease;
+  }
+}
+
+@media (hover: hover) {
+  .ctrl-btn:hover:not([aria-disabled="true"]) {
+    background: rgba(0, 255, 102, 0.14);
+    border-color: rgba(0, 255, 102, 0.48);
+    color: #ffffff;
+  }
+}
+
+.ctrl-btn:active:not([aria-disabled="true"]) {
+  transform: scale(0.97);
+}
+
+.ctrl-btn.primary {
+  background: rgba(0, 255, 102, 0.22);
+  border-color: rgba(0, 255, 102, 0.68);
+  color: var(--green-bright);
+  font-weight: 600;
+  min-inline-size: clamp(34px, 9vw, 62px);
+}
+
+@media (hover: hover) {
+  .ctrl-btn.primary:hover {
+    background: rgba(0, 255, 102, 0.34);
+    color: #ffffff;
+  }
+}
+
+.ctrl-btn[aria-pressed="true"] {
+  background: rgba(0, 255, 102, 0.24);
+  border-color: rgba(0, 255, 102, 0.75);
+  color: var(--green-bright);
+  box-shadow: inset 0 0 0 1px rgba(0, 255, 102, 0.28);
+}
+
+.ctrl-btn[aria-disabled="true"] {
+  opacity: 0.42;
+  cursor: not-allowed;
+  border-style: dashed;
+}
+
+.ctrl-btn.compact {
+  padding: clamp(0.1rem, 0.45vh, 0.26rem) clamp(0.28rem, 1vw, 0.58rem);
+  font-size: clamp(0.6rem, 2vw, 0.76rem);
+}
+
+.divider {
+  width: 0;
+  height: clamp(10px, 3vh, 16px);
+  border-left: 1px solid rgba(0, 255, 102, 0.22);
+  margin: 0 clamp(0px, 0.3vw, 2px);
+}
+
+.segmented {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(0, 255, 102, 0.18);
+}
+
+.seg-btn {
+  min-inline-size: 20px;
+  min-block-size: clamp(18px, 5.8vh, 26px);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--hud-muted);
+  font-size: clamp(0.62rem, 2.2vw, 0.78rem);
+  font-weight: 500;
+  padding: clamp(0.08rem, 0.4vh, 0.2rem) clamp(0.28rem, 1.15vw, 0.64rem);
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .seg-btn {
+    transition: background-color 130ms ease, color 130ms ease, border-color 130ms ease;
+  }
+}
+
+.seg-btn[aria-pressed="true"] {
+  background: rgba(0, 255, 102, 0.24);
+  border-color: rgba(0, 255, 102, 0.48);
+  color: var(--green-bright);
+}
+
+@media (hover: hover) {
+  .seg-btn:hover:not([aria-pressed="true"]) {
+    color: #ffffff;
+  }
+}
+
+.fs-transparent-tools {
+  display: none;
+  align-items: center;
+  gap: 5px;
+}
+
+body[data-bg="transparent"][data-fullscreen="true"] .fs-transparent-tools {
+  display: inline-flex;
+}
+
+/* Compact window adaptations so shrinking the floating window keeps digits completely unobstructed */
+@media (max-width: 440px), (max-height: 245px) {
+  .seg-step {
+    display: none;
+  }
+  body[data-fullscreen="false"][data-running="false"][data-click-through="false"] .clock-stage {
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+}
+
+@media (max-width: 460px), (max-height: 185px) {
+  .top-bar .drag-hint {
+    display: none;
+  }
+  /* Float the small close button in the top-right corner so the top bar takes 0px height */
+  body[data-fullscreen="false"] .top-bar {
+    position: absolute;
+    top: 5px;
+    right: 6px;
+    left: auto;
+    width: auto;
+    padding: 0;
+  }
+}
+
+@media (max-height: 165px) {
+  body[data-fullscreen="false"] .presets-row {
+    display: none;
+  }
+}
+
+@media (max-width: 330px) {
+  .controls-bar .divider {
+    display: none;
+  }
+}
+
+/* Custom hover shortcut tooltip */
+.ui-tooltip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 80;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0.28rem 0.62rem;
+  border-radius: 999px;
+  background: rgba(8, 13, 10, 0.94);
+  border: 1px solid rgba(0, 255, 102, 0.42);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55);
+  color: var(--hud-text);
+  font-size: clamp(0.64rem, 1.9vw, 0.74rem);
+  font-weight: 500;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(4px);
+}
+
+.ui-tooltip[data-pos="bottom"] {
+  transform: translateY(-4px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ui-tooltip {
+    transition: opacity 130ms ease, transform 130ms ease;
+  }
+}
+
+.ui-tooltip.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.ui-tooltip kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.06rem 0.36rem;
+  border-radius: 5px;
+  background: rgba(0, 255, 102, 0.16);
+  border: 1px solid rgba(0, 255, 102, 0.48);
+  color: var(--green-bright);
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 0.9em;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+@media (max-height: 120px) {
+  .ui-tooltip {
+    display: none;
+  }
+}
+
+/* Status toast */
+.toast {
+  position: fixed;
+  top: clamp(8px, 2.5vh, 18px);
+  left: 50%;
+  transform: translateX(-50%) translateY(-10px);
+  z-index: 50;
+  max-width: calc(100vw - 20px);
+  padding: clamp(0.26rem, 0.8vh, 0.44rem) clamp(0.6rem, 2vw, 1rem);
+  border-radius: 999px;
+  background: rgba(8, 14, 10, 0.92);
+  border: 1px solid rgba(0, 255, 102, 0.5);
+  color: var(--green-bright);
+  font-size: clamp(0.66rem, 2.2vw, 0.8rem);
+  font-weight: 500;
+  text-align: center;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .toast {
+    transition: opacity 200ms ease, transform 200ms ease;
+  }
+}
+
+.toast.visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+button:focus-visible {
+  outline: 2px solid var(--green-main);
+  outline-offset: 2px;
+}
+
+@media (forced-colors: active) {
+  .controls-bar,
+  .presets-row,
+  .ctrl-btn,
+  .seg-btn,
+  .preset-btn,
+  .top-action-btn,
+  .icon-btn,
+  .seg-step {
+    border-color: ButtonText;
+    color: ButtonText;
+  }
+  .ctrl-btn[aria-pressed="true"],
+  .seg-btn[aria-pressed="true"] {
+    outline: 2px solid Highlight;
+  }
+}

@@ -1,0 +1,196 @@
+:root {
+  --green-main: #00ff66;
+  --green-bright: #6bffa8;
+  --amber-main: #ffbe3b;
+  --pill-bg: rgba(10, 15, 12, 0.86);
+  --pill-border: rgba(0, 255, 102, 0.36);
+  --pill-text: #dcffe9;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Microsoft YaHei", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.pill-stage {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+}
+
+.pill-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: var(--pill-bg);
+  border: 1px solid var(--pill-border);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  opacity: 0.68;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pill-bar {
+    transition: opacity 160ms ease, border-color 160ms ease;
+  }
+}
+
+@media (hover: hover) {
+  .pill-bar:hover {
+    opacity: 1;
+    border-color: rgba(0, 255, 102, 0.65);
+  }
+}
+
+.pill-bar:focus-within {
+  opacity: 1;
+  border-color: rgba(0, 255, 102, 0.72);
+}
+
+.pill-drag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 4px;
+  color: rgba(190, 255, 214, 0.75);
+  font-size: 0.76rem;
+  font-weight: 500;
+  cursor: grab;
+  white-space: nowrap;
+}
+
+.pill-drag:active {
+  cursor: grabbing;
+}
+
+.grip-icon {
+  opacity: 0.55;
+}
+
+.status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--green-main);
+  box-shadow: 0 0 8px var(--green-main);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .status-dot {
+    animation: dot-pulse 2s ease-in-out infinite;
+  }
+}
+
+@keyframes dot-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+
+.pill-sep {
+  width: 0;
+  height: 16px;
+  border-left: 1px solid rgba(0, 255, 102, 0.24);
+}
+
+.pill-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.pill-btn {
+  min-inline-size: 24px;
+  min-block-size: 28px;
+  padding: 0.22rem 0.68rem;
+  border-radius: 999px;
+  border: 1px solid rgba(0, 255, 102, 0.24);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--pill-text);
+  font-size: 0.78rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pill-btn {
+    transition: background-color 130ms ease, border-color 130ms ease, color 130ms ease, transform 90ms ease;
+  }
+}
+
+@media (hover: hover) {
+  .pill-btn:hover {
+    background: rgba(0, 255, 102, 0.18);
+    border-color: rgba(0, 255, 102, 0.55);
+    color: #ffffff;
+  }
+}
+
+.pill-btn:active {
+  transform: scale(0.96);
+}
+
+.pill-btn.unlock {
+  background: rgba(0, 255, 102, 0.24);
+  border-color: rgba(0, 255, 102, 0.78);
+  color: var(--green-bright);
+  font-weight: 600;
+}
+
+@media (hover: hover) {
+  .pill-btn.unlock:hover {
+    background: rgba(0, 255, 102, 0.38);
+    color: #ffffff;
+  }
+}
+
+.pill-btn.danger {
+  border-color: rgba(255, 190, 59, 0.45);
+  color: #ffe3a8;
+}
+
+@media (hover: hover) {
+  .pill-btn.danger:hover {
+    background: rgba(255, 190, 59, 0.24);
+    border-color: rgba(255, 190, 59, 0.8);
+    color: #ffffff;
+  }
+}
+
+.pill-btn.hidden {
+  display: none;
+}
+
+.pill-btn:focus-visible {
+  outline: 2px solid var(--green-main);
+  outline-offset: 2px;
+}
+
+@media (forced-colors: active) {
+  .pill-bar,
+  .pill-btn {
+    border-color: ButtonText;
+    color: ButtonText;
+  }
+}

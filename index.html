@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CueTimer</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body data-bg="black" data-fullscreen="false" data-running="false" data-click-through="false">
+    <main id="app" class="app" aria-label="数码绿倒计时">
+      <!-- Frameless window edge resize handles (active in floating window mode) -->
+      <div class="resize-edge edge-n" data-resize="North"></div>
+      <div class="resize-edge edge-s" data-resize="South"></div>
+      <div class="resize-edge edge-w" data-resize="West"></div>
+      <div class="resize-edge edge-e" data-resize="East"></div>
+      <div class="resize-edge corner-nw" data-resize="NorthWest"></div>
+      <div class="resize-edge corner-ne" data-resize="NorthEast"></div>
+      <div class="resize-edge corner-sw" data-resize="SouthWest"></div>
+      <div class="resize-edge corner-se" data-resize="SouthEast"></div>
+
+      <!-- Top bar: status hint + fullscreen exit + close button (auto-hides after 5s in fullscreen) -->
+      <header class="top-bar hud" id="top-bar" aria-label="窗口控制">
+        <span class="drag-hint" id="drag-hint">拖动窗口移动 · 边缘缩放 · 点击或按键调时间</span>
+        <div class="top-actions" role="group" aria-label="窗口操作">
+          <button
+            type="button"
+            id="btn-top-exit-fs"
+            class="top-action-btn"
+            data-tip="退出全屏"
+            data-keys="Esc"
+            data-tip-pos="bottom"
+          >
+            退出全屏
+          </button>
+          <button
+            type="button"
+            id="btn-minimize"
+            class="icon-btn minimize-btn"
+            data-tip="最小化窗口"
+            data-tip-pos="bottom"
+            aria-label="最小化窗口"
+          >
+            <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+              <path d="M3.5 8h9" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            id="btn-close"
+            class="icon-btn close-btn"
+            data-tip="退出 CueTimer"
+            data-tip-pos="bottom"
+            aria-label="退出 CueTimer"
+          >
+            <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+              <path d="M4 4l8 8M12 4l-8 8" />
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Custom floating shortcut tooltip -->
+      <div id="ui-tooltip" class="ui-tooltip" role="tooltip" aria-hidden="true"></div>
+
+      <!-- Transient status toast -->
+      <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+      <!-- Main digital clock stage -->
+      <section id="clock-stage" class="clock-stage" aria-label="倒计时显示区域">
+        <div id="clock-anchor" class="clock-anchor">
+          <div class="clock-display" id="clock-display">
+            <!-- Hours -->
+            <div class="segment-wrap">
+              <button
+                type="button"
+                class="seg-step seg-step-up hud"
+                data-unit="hours"
+                data-delta="1"
+                aria-label="小时加 1"
+                title="小时 +1（支持长按）"
+              >▲</button>
+              <span class="segment-ghost" aria-hidden="true">88</span>
+              <span
+                id="seg-hours"
+                class="segment-value"
+                data-unit="hours"
+                role="spinbutton"
+                tabindex="0"
+                aria-label="小时（点击输入、滚轮或上下按键调节）"
+                aria-valuemin="0"
+                aria-valuemax="99"
+                aria-valuenow="0"
+                title="点击输入小时，或滚轮调节"
+              >00</span>
+              <button
+                type="button"
+                class="seg-step seg-step-down hud"
+                data-unit="hours"
+                data-delta="-1"
+                aria-label="小时减 1"
+                title="小时 -1（支持长按）"
+              >▼</button>
+            </div>
+
+            <span class="colon-wrap" aria-hidden="true">
+              <span class="colon-ghost">:</span>
+              <span class="colon-value">:</span>
+            </span>
+
+            <!-- Minutes -->
+            <div class="segment-wrap">
+              <button
+                type="button"
+                class="seg-step seg-step-up hud"
+                data-unit="minutes"
+                data-delta="1"
+                aria-label="分钟加 1"
+                title="分钟 +1（支持长按）"
+              >▲</button>
+              <span class="segment-ghost" aria-hidden="true">88</span>
+              <span
+                id="seg-minutes"
+                class="segment-value"
+                data-unit="minutes"
+                role="spinbutton"
+                tabindex="0"
+                aria-label="分钟（点击输入、滚轮或上下按键调节）"
+                aria-valuemin="0"
+                aria-valuemax="59"
+                aria-valuenow="5"
+                title="点击输入分钟，或滚轮调节"
+              >05</span>
+              <button
+                type="button"
+                class="seg-step seg-step-down hud"
+                data-unit="minutes"
+                data-delta="-1"
+                aria-label="分钟减 1"
+                title="分钟 -1（支持长按）"
+              >▼</button>
+            </div>
+
+            <span class="colon-wrap" aria-hidden="true">
+              <span class="colon-ghost">:</span>
+              <span class="colon-value">:</span>
+            </span>
+
+            <!-- Seconds -->
+            <div class="segment-wrap">
+              <button
+                type="button"
+                class="seg-step seg-step-up hud"
+                data-unit="seconds"
+                data-delta="1"
+                aria-label="秒加 1"
+                title="秒 +1（支持长按）"
+              >▲</button>
+              <span class="segment-ghost" aria-hidden="true">88</span>
+              <span
+                id="seg-seconds"
+                class="segment-value"
+                data-unit="seconds"
+                role="spinbutton"
+                tabindex="0"
+                aria-label="秒（点击输入、滚轮或上下按键调节）"
+                aria-valuemin="0"
+                aria-valuemax="59"
+                aria-valuenow="0"
+                title="点击输入秒数，或滚轮调节"
+              >00</span>
+              <button
+                type="button"
+                class="seg-step seg-step-down hud"
+                data-unit="seconds"
+                data-delta="-1"
+                aria-label="秒减 1"
+                title="秒 -1（支持长按）"
+              >▼</button>
+            </div>
+          </div>
+
+          <!-- Corner scale handle shown on hover in transparent fullscreen mode -->
+          <button
+            type="button"
+            id="clock-scale-handle"
+            class="clock-scale-handle hud"
+            title="拖动缩放透明倒计时大小（双击恢复居中）"
+            aria-label="拖动缩放大小"
+          ></button>
+        </div>
+      </section>
+
+      <!-- Auto-hiding bottom control HUD -->
+      <footer class="hud-dock hud" id="hud-dock" aria-label="倒计时控制栏">
+        <div class="ppt-row hidden" id="ppt-row" role="group" aria-label="PowerPoint 绑页设置">
+          <div class="ppt-line">
+            <span class="ppt-label">PPT 绑页</span>
+            <div class="ppt-stepper" role="group" aria-label="选择绑定页码">
+              <button type="button" id="btn-ppt-dec" class="ppt-mini-btn" aria-label="页码减 1" title="页码 -1">−</button>
+              <input
+                type="number"
+                id="ppt-slide-input"
+                class="ppt-input"
+                min="1"
+                max="999"
+                value="1"
+                inputmode="numeric"
+                aria-label="绑定的 PPT 页码"
+                title="输入要绑定的 PowerPoint 页码"
+              />
+              <button type="button" id="btn-ppt-inc" class="ppt-mini-btn" aria-label="页码加 1" title="页码 +1">+</button>
+            </div>
+            <button type="button" id="btn-ppt-detect" class="ppt-pill-btn" title="读取 PowerPoint 当前选中的页码">
+              读当前页
+            </button>
+            <button
+              type="button"
+              id="btn-ppt-autostart"
+              class="ppt-pill-btn"
+              aria-pressed="false"
+              title="翻到绑定页时自动开始倒计时"
+            >
+              自动开始
+            </button>
+            <button type="button" id="btn-ppt-toggle-bind" class="ppt-pill-btn primary" title="开启或取消 PPT 绑页自动显隐">
+              启用绑定
+            </button>
+          </div>
+
+          <div class="ppt-line ppt-align-line" role="group" aria-label="放映自动对齐位置">
+            <span class="ppt-label">放映定位</span>
+            <button type="button" class="ppt-align-btn" data-align="center" aria-pressed="true" title="放映时自动精确居中（不靠肉眼对位）">正中</button>
+            <button type="button" class="ppt-align-btn" data-align="top-center" aria-pressed="false" title="放映时自动顶部居中">上中</button>
+            <button type="button" class="ppt-align-btn" data-align="bottom-center" aria-pressed="false" title="放映时自动底部居中">下中</button>
+            <button type="button" class="ppt-align-btn" data-align="top-left" aria-pressed="false" title="放映时自动贴左上角">左上</button>
+            <button type="button" class="ppt-align-btn" data-align="top-right" aria-pressed="false" title="放映时自动贴右上角">右上</button>
+            <button type="button" class="ppt-align-btn" data-align="bottom-left" aria-pressed="false" title="放映时自动贴左下角">左下</button>
+            <button type="button" class="ppt-align-btn" data-align="bottom-right" aria-pressed="false" title="放映时自动贴右下角">右下</button>
+            <button type="button" class="ppt-align-btn" data-align="custom" aria-pressed="false" title="放映中手动拖放并独立记住位置">自由</button>
+          </div>
+        </div>
+
+        <div class="color-row hidden" id="color-row" role="group" aria-label="数字颜色选择">
+          <button type="button" class="color-swatch" data-color="#00ff66" aria-label="数码绿" title="数码绿（默认）" style="--swatch: #00ff66"></button>
+          <button type="button" class="color-swatch" data-color="#ffffff" aria-label="纯净白" title="纯净白" style="--swatch: #ffffff"></button>
+          <button type="button" class="color-swatch" data-color="#ff3b30" aria-label="警示红" title="警示红" style="--swatch: #ff3b30"></button>
+          <button type="button" class="color-swatch" data-color="#ffb800" aria-label="琥珀黄" title="琥珀黄" style="--swatch: #ffb800"></button>
+          <button type="button" class="color-swatch" data-color="#00d4ff" aria-label="冰川蓝" title="冰川蓝" style="--swatch: #00d4ff"></button>
+          <button type="button" class="color-swatch" data-color="#111111" aria-label="深邃黑" title="深邃黑（适合浅色 PPT）" style="--swatch: #111111"></button>
+          <label class="color-custom-btn" title="自由调色盘 / 吸管取色">
+            <input type="color" id="color-picker-input" value="#00ff66" aria-label="自由选择数字颜色" />
+            <span>自选</span>
+          </label>
+        </div>
+
+        <div class="presets-row" id="presets-row" role="group" aria-label="常用时长预设">
+          <button type="button" class="preset-btn" data-minutes="1">1分</button>
+          <button type="button" class="preset-btn" data-minutes="3">3分</button>
+          <button type="button" class="preset-btn" data-minutes="5">5分</button>
+          <button type="button" class="preset-btn" data-minutes="10">10分</button>
+          <button type="button" class="preset-btn" data-minutes="15">15分</button>
+        </div>
+
+        <div
+          class="controls-bar"
+          id="controls-bar"
+          role="toolbar"
+          focusgroup="toolbar wrap"
+          aria-label="倒计时主菜单栏"
+          aria-controls="clock-display"
+        >
+          <div class="ctrl-group" role="group" aria-label="计时控制">
+            <button type="button" id="btn-toggle" class="ctrl-btn primary" data-tip="开始 / 暂停" data-keys="Space,⌘⇧P">
+              <span id="btn-toggle-label">开始</span>
+            </button>
+
+            <button type="button" id="btn-reset" class="ctrl-btn" data-tip="重置倒计时" data-keys="R">
+              重置
+            </button>
+          </div>
+
+          <span class="divider" role="separator" aria-orientation="vertical"></span>
+
+          <div class="segmented" role="group" aria-label="背景模式">
+            <button type="button" id="btn-bg-black" class="seg-btn" aria-pressed="true" data-tip="纯黑背景" data-keys="B">
+              黑底
+            </button>
+            <button type="button" id="btn-bg-transparent" class="seg-btn" aria-pressed="false" data-tip="透明背景 · 叠放 PPT" data-keys="B">
+              透明
+            </button>
+          </div>
+
+          <button
+            type="button"
+            id="btn-color"
+            class="ctrl-btn color-trigger"
+            aria-expanded="false"
+            aria-controls="color-row"
+            data-tip="自定义数字颜色"
+            aria-label="自定义数字颜色"
+          >
+            <span class="color-dot" id="color-dot" aria-hidden="true"></span>
+          </button>
+
+          <span class="divider" role="separator" aria-orientation="vertical"></span>
+
+          <div class="ctrl-group" role="group" aria-label="显示与穿透">
+            <button type="button" id="btn-fullscreen" class="ctrl-btn" aria-pressed="false" data-tip="全屏 / 退出全屏" data-keys="F,Esc">
+              <span id="btn-fs-label">全屏</span>
+            </button>
+
+            <button
+              type="button"
+              id="btn-click-through"
+              class="ctrl-btn"
+              aria-pressed="false"
+              aria-disabled="true"
+              data-tip="穿透仅支持透明底，请先切为「透明」"
+              data-keys=""
+            >
+              穿透
+            </button>
+
+            <button
+              type="button"
+              id="btn-ppt-bind"
+              class="ctrl-btn"
+              aria-pressed="false"
+              aria-expanded="false"
+              aria-controls="ppt-row"
+              data-tip="绑定 PowerPoint 指定页"
+            >
+              <span id="btn-ppt-label">绑页</span>
+            </button>
+          </div>
+
+          <div class="fs-transparent-tools" id="fs-transparent-tools" role="group" aria-label="透明全屏缩放与居中">
+            <span class="divider" role="separator" aria-orientation="vertical"></span>
+            <button type="button" id="btn-scale-down" class="ctrl-btn compact" data-tip="缩小数字">A-</button>
+            <button type="button" id="btn-scale-up" class="ctrl-btn compact" data-tip="放大数字">A+</button>
+            <button type="button" id="btn-recenter" class="ctrl-btn compact" data-tip="恢复居中与默认大小">居中</button>
+          </div>
+        </div>
+      </footer>
+    </main>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
